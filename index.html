@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Race Cones — Live</title>
+<style>
+  :root {
+    --bg:#0B0E14; --surface:#151A23; --surfaceAlt:#1E2530; --border:#2A3340;
+    --text:#E8ECF1; --dim:#8A95A5; --white:#F8FAFC;
+    --green:#22C55E; --yellow:#EAB308; --red:#EF4444; --blue:#38BDF8; --primary:#3B82F6;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  body { display:flex; flex-direction:column; padding:16px; gap:12px; }
+  .tnum { font-variant-numeric:tabular-nums; }
+  /* Join card */
+  #join { max-width:420px; margin:auto; width:100%; }
+  #join h1 { font-size:30px; font-weight:900; margin:0 0 4px; }
+  #join p { color:var(--dim); margin:0 0 18px; line-height:1.4; }
+  #code { width:100%; background:var(--surfaceAlt); border:1px solid var(--border);
+    border-radius:12px; color:var(--white); font-size:40px; font-weight:900;
+    letter-spacing:12px; text-align:center; padding:14px; text-transform:uppercase; }
+  button { width:100%; min-height:52px; border:0; border-radius:12px; background:var(--primary);
+    color:#fff; font-size:16px; font-weight:800; margin-top:14px; cursor:pointer; }
+  button:disabled { opacity:.45; }
+  /* Live */
+  #live { display:none; flex:1; flex-direction:column; min-height:0; }
+  .top { display:flex; align-items:center; gap:12px; }
+  .pill { display:inline-flex; align-items:center; gap:8px; border:1.5px solid var(--blue);
+    border-radius:999px; padding:6px 14px; font-weight:900; letter-spacing:1px; font-size:14px; }
+  .pill .dot { width:9px; height:9px; border-radius:50%; background:var(--blue); }
+  .badge { color:var(--green); font-weight:900; letter-spacing:2px; font-size:13px; }
+  .lap { color:var(--green); font-weight:900; letter-spacing:2px; font-size:16px; }
+  .leave { margin-left:auto; color:var(--dim); font-weight:700; background:none; width:auto;
+    min-height:0; font-size:14px; margin-top:0; }
+  .name { color:var(--dim); font-weight:700; font-size:15px; margin-top:4px; }
+  .clockwrap { flex:1; display:flex; align-items:center; justify-content:center; min-height:0; }
+  #clock { font-size:clamp(64px,18vw,140px); font-weight:900; letter-spacing:1px; line-height:1; }
+  .splits { display:flex; gap:20px; overflow-x:auto; padding:8px 4px; }
+  .split { text-align:center; flex:none; }
+  .split .l { color:var(--dim); font-size:12px; font-weight:700; }
+  .split .v { font-size:18px; font-weight:800; margin-top:2px; }
+  .stats { display:flex; justify-content:space-around; padding-bottom:8px; }
+  .stat { text-align:center; }
+  .stat .l { color:var(--dim); font-size:13px; font-weight:800; letter-spacing:2px; }
+  .stat .v { font-size:32px; font-weight:900; margin-top:4px; }
+  /* Rally */
+  #rally { display:none; }
+  .up { background:var(--surface); border:1px solid var(--border); border-radius:22px;
+    padding:18px; text-align:center; margin-bottom:12px; }
+  .up.you { background:var(--green); border-color:var(--green); color:var(--bg); }
+  .up .l { color:var(--dim); font-weight:900; letter-spacing:2px; font-size:14px; }
+  .up.you .l, .up.you .who, .up.you .st, .up.you #rclock { color:var(--bg); }
+  .up .who { font-size:30px; font-weight:900; margin-top:4px; }
+  .up .st { color:var(--dim); font-weight:700; margin-top:2px; }
+  #rclock { font-size:48px; font-weight:900; margin-top:8px; }
+  .sec { color:var(--dim); font-size:13px; font-weight:800; letter-spacing:1px; margin:14px 0 8px; }
+  select { background:var(--surfaceAlt); color:var(--text); border:1px solid var(--border);
+    border-radius:8px; padding:8px; font-size:14px; }
+  table { width:100%; border-collapse:collapse; background:var(--surface);
+    border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  td,th { padding:11px 12px; text-align:left; font-size:15px; }
+  tr { border-bottom:1px solid var(--border); }
+  th { color:var(--dim); font-size:12px; font-weight:800; letter-spacing:1px; }
+  .rk { color:var(--dim); font-weight:900; width:28px; }
+  .tot { text-align:right; font-weight:800; }
+  tr.me { background:var(--surfaceAlt); }
+  .muted { color:var(--dim); }
+  .err { color:var(--red); margin-top:10px; }
+</style>
+</head>
+<body>
+  <div id="join">
+    <h1>Watch a live race</h1>
+    <p>Enter the 4-character code shown on the host's phone (Race tab → Broadcast live).</p>
+    <input id="code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" />
+    <button id="go" disabled>Watch live</button>
+    <div id="joinErr" class="err"></div>
+  </div>
+
+  <div id="live">
+    <div class="top">
+      <span id="pill" class="pill"><span class="dot"></span><span id="pillText">—</span></span>
+      <span id="badge" class="badge"></span>
+      <span id="lap" class="lap"></span>
+      <button class="leave" onclick="leave()">Leave</button>
+    </div>
+    <div id="name" class="name"></div>
+
+    <!-- non-rally -->
+    <div id="clockview" style="display:flex;flex-direction:column;flex:1;min-height:0;">
+      <div class="clockwrap"><div id="clock" class="tnum">0.000</div></div>
+      <div id="splits" class="splits"></div>
+      <div class="stats">
+        <div class="stat"><div class="l">LAST</div><div id="last" class="v tnum">—</div></div>
+        <div class="stat"><div class="l">BEST</div><div id="best" class="v tnum" style="color:var(--green)">—</div></div>
+      </div>
+    </div>
+
+    <!-- rally -->
+    <div id="rally" style="overflow:auto;flex:1;">
+      <div id="up" class="up">
+        <div class="l" id="upLabel">UP NEXT</div>
+        <div class="who" id="upWho">—</div>
+        <div class="st" id="upStage"></div>
+        <div id="rclock" class="tnum">0.000</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="muted" style="font-size:13px;">I am:</span>
+        <select id="me"><option value="">Spectator</option></select>
+      </div>
+      <div class="sec">STANDINGS</div>
+      <table id="stand"><tbody></tbody></table>
+    </div>
+  </div>
+
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+// Same project as the app (publishable anon key — safe in a client).
+const SUPABASE_URL = "https://xphpxqapzjojefkszyoc.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_2BmvAptZ4C29YrKryj4_UQ_IAYBNbON";
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth:{ persistSession:false }, realtime:{ params:{ eventsPerSecond:10 } },
+});
+
+const $ = (id) => document.getElementById(id);
+function fmtMs(ms){ if(ms<0)ms=0; const t=Math.floor(ms/1000),m=Math.floor(t/60),s=t%60;
+  const mm=String(s).padStart(2,"0"), f=String(Math.floor(ms%1000)).padStart(3,"0");
+  return m>0?`${m}:${mm}.${f}`:`${s}.${f}`; }
+const STATE = { IDLE:["IDLE","#38BDF8"], ARMED:["ARMED","#EAB308"], RACING:["RACING","#22C55E"] };
+
+let channel=null, snap=null, startedAt=null, lastSnapAt=0, myIdx="";
+
+function leave(){ if(channel){ supabase.removeChannel(channel); channel=null; }
+  snap=null; $("live").style.display="none"; $("join").style.display="block";
+  history.replaceState(null,"",location.pathname); }
+window.leave = leave;
+
+function join(code){
+  code = (code||"").toUpperCase().replace(/[^A-Z2-9]/g,"").slice(0,4);
+  if(code.length!==4) return;
+  $("join").style.display="none"; $("live").style.display="flex";
+  history.replaceState(null,"","?code="+code);
+  channel = supabase.channel("race-"+code, { config:{ broadcast:{ self:false } } });
+  channel.on("broadcast",{ event:"snap" }, ({payload})=>{
+    snap = payload; lastSnapAt = Date.now();
+    startedAt = (snap.racing && snap.elapsedMs!=null) ? Date.now()-snap.elapsedMs : null;
+    render();
+  });
+  channel.subscribe();
+  $("name").textContent = "Room "+code+" — waiting for the host…";
+}
+
+function render(){
+  if(!snap) return;
+  const stale = Date.now()-lastSnapAt > 6000;
+  const [label,color] = STATE[snap.state] || STATE.IDLE;
+  $("pill").style.borderColor=color; $("pill").querySelector(".dot").style.background=color;
+  $("pillText").textContent=label; $("pillText").style.color=color;
+  $("badge").textContent = stale ? "PAUSED" : "● LIVE";
+  $("badge").style.color = stale ? "var(--dim)" : "var(--green)";
+  $("name").textContent = snap.name + (snap.mode==="rally" ? " · Rally" : "");
+  $("lap").textContent = (snap.racing && snap.mode==="laps") ? "LAP "+snap.lapNum : "";
+
+  if(snap.rally){
+    $("clockview").style.display="none"; $("rally").style.display="block";
+    renderRally();
+  } else {
+    $("rally").style.display="none"; $("clockview").style.display="flex";
+    renderSplits();
+    $("last").textContent = snap.lastDnf ? "DNF" : (snap.lastTotalMs!=null?fmtMs(snap.lastTotalMs):"—");
+    $("last").style.color = snap.lastDnf ? "var(--red)" : "var(--white)";
+    $("best").textContent = snap.bestLapMs!=null?fmtMs(snap.bestLapMs):"—";
+  }
+}
+
+function renderSplits(){
+  const el=$("splits"); el.innerHTML="";
+  (snap.splits||[]).slice().sort((a,b)=>a.sector-b.sector).forEach(s=>{
+    const d=document.createElement("div"); d.className="split";
+    d.innerHTML=`<div class="l">${s.name||("S"+s.sector)}</div><div class="v tnum">${fmtMs(s.elapsed_ms)}</div>`;
+    el.appendChild(d);
+  });
+}
+
+function renderRally(){
+  const r=snap.rally;
+  const sel=$("me");
+  if(sel.options.length !== r.drivers.length+1){
+    sel.innerHTML='<option value="">Spectator</option>'+
+      r.drivers.map((d,i)=>`<option value="${i}">${d}</option>`).join("");
+    sel.value=myIdx;
+  }
+  const you = myIdx!=="" && Number(myIdx)===r.currentDriver;
+  $("up").className = "up"+(you?" you":"");
+  $("upLabel").textContent = you ? "YOU'RE UP NEXT" : "UP NEXT";
+  $("upWho").textContent = r.drivers[r.currentDriver] ?? "—";
+  $("upStage").textContent = `Stage ${r.currentStage+1} of ${r.stageCount}`;
+  const tb=$("stand").querySelector("tbody"); tb.innerHTML="";
+  r.standings.forEach((s,rank)=>{
+    const tr=document.createElement("tr");
+    if(myIdx!=="" && Number(myIdx)===s.idx) tr.className="me";
+    tr.innerHTML=`<td class="rk">${rank+1}</td><td>${s.name}${(myIdx!==""&&Number(myIdx)===s.idx)?" (you)":""}</td>`+
+      `<td class="muted">${s.done}/${r.stageCount}</td><td class="tot tnum">${s.done?fmtMs(s.total):"—"}</td>`;
+    tb.appendChild(tr);
+  });
+}
+$("me").addEventListener("change",e=>{ myIdx=e.target.value; render(); });
+
+// Live clock ticks locally between snapshots.
+setInterval(()=>{
+  if(!snap) return;
+  const ms = startedAt!=null ? Date.now()-startedAt : (snap.lastTotalMs ?? 0);
+  const txt = fmtMs(ms);
+  const col = snap.racing ? "var(--green)" : "var(--white)";
+  if(snap.rally){ const c=$("rclock"); c.textContent=txt; }
+  else { const c=$("clock"); c.textContent=txt; c.style.color=col; }
+}, 40);
+
+// Code input + deep link (?code=ABCD)
+const codeEl=$("code"), goEl=$("go");
+codeEl.addEventListener("input",()=>{ codeEl.value=codeEl.value.toUpperCase().replace(/[^A-Z2-9]/g,"").slice(0,4);
+  goEl.disabled = codeEl.value.length!==4; });
+goEl.addEventListener("click",()=>join(codeEl.value));
+codeEl.addEventListener("keydown",e=>{ if(e.key==="Enter"&&codeEl.value.length===4) join(codeEl.value); });
+const urlCode = new URLSearchParams(location.search).get("code");
+if(urlCode) join(urlCode);
+</script>
+</body>
+</html>
