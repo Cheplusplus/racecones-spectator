@@ -117,14 +117,21 @@
   </div>
 
 <script type="module">
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { initializeApp } from "https://esm.sh/firebase@12.16.0/app";
+import { getDatabase, ref, onValue } from "https://esm.sh/firebase@12.16.0/database";
 
-// Same project as the app (publishable anon key — safe in a client).
-const SUPABASE_URL = "https://xphpxqapzjojefkszyoc.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_2BmvAptZ4C29YrKryj4_UQ_IAYBNbON";
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-  auth:{ persistSession:false }, realtime:{ params:{ eventsPerSecond:10 } },
-});
+// Same project as the app. Firebase web API keys are safe to embed in a client;
+// access is gated by Realtime Database rules, not by key secrecy.
+const firebaseConfig = {
+  apiKey: "AIzaSyD58xanlBGrD4a8TwdJGz-uhdzNHpB0YJc",
+  authDomain: "racecones-45ea5.firebaseapp.com",
+  databaseURL: "https://racecones-45ea5-default-rtdb.europe-west1.firebasedatabase.app/",
+  projectId: "racecones-45ea5",
+  storageBucket: "racecones-45ea5.firebasestorage.app",
+  messagingSenderId: "283283012710",
+  appId: "1:283283012710:web:db259e6e07a843d53ec1a7",
+};
+const db = getDatabase(initializeApp(firebaseConfig));
 
 const $ = (id) => document.getElementById(id);
 function fmtMs(ms){ if(ms<0)ms=0; const t=Math.floor(ms/1000),m=Math.floor(t/60),s=t%60;
@@ -132,9 +139,9 @@ function fmtMs(ms){ if(ms<0)ms=0; const t=Math.floor(ms/1000),m=Math.floor(t/60)
   return m>0?`${m}:${mm}.${f}`:`${s}.${f}`; }
 const STATE = { IDLE:["IDLE","#38BDF8"], ARMED:["ARMED","#EAB308"], RACING:["RACING","#22C55E"] };
 
-let channel=null, snap=null, startedAt=null, lastSnapAt=0, myIdx="";
+let unsub=null, snap=null, startedAt=null, lastSnapAt=0, myIdx="";
 
-function leave(){ if(channel){ supabase.removeChannel(channel); channel=null; }
+function leave(){ if(unsub){ unsub(); unsub=null; }
   snap=null; $("live").style.display="none"; $("join").style.display="block";
   history.replaceState(null,"",location.pathname); }
 window.leave = leave;
@@ -144,13 +151,15 @@ function join(code){
   if(code.length!==4) return;
   $("join").style.display="none"; $("live").style.display="flex";
   history.replaceState(null,"","?code="+code);
-  channel = supabase.channel("race-"+code, { config:{ broadcast:{ self:false } } });
-  channel.on("broadcast",{ event:"snap" }, ({payload})=>{
-    snap = payload; lastSnapAt = Date.now();
+  // The host app writes live snapshots to rooms/{CODE}/snap in Realtime Database.
+  const snapRef = ref(db, "rooms/"+code+"/snap");
+  unsub = onValue(snapRef, (s)=>{
+    snap = s.exists() ? s.val() : null;
+    if(!snap) return;
+    lastSnapAt = Date.now();
     startedAt = (snap.racing && snap.elapsedMs!=null) ? Date.now()-snap.elapsedMs : null;
     render();
   });
-  channel.subscribe();
   $("name").textContent = "Room "+code+" — waiting for the host…";
 }
 
